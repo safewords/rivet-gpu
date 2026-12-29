@@ -21,10 +21,14 @@ default = ["cards"]
 # The machine's cards: `cards`. Without it the crate is the `Device` alone,
 # with no dependency, which is all that a codec needs.
 cards = ["dep:libloading", "dep:nvml-wrapper", "dep:tracing"]
+# What the drivers that run kernels share (`rivet-cuda`, `rivet-hip`,
+# `rivet-opencl`): `driver`.
+driver = ["cards", "dep:anyhow"]
 # For tests: a process says which cards it has (`cards::STAND_IN_CARDS`).
 stand-in = ["cards"]
 
 [dependencies]
+anyhow = { version = "1", optional = true }
 libloading = { version = "0.8", optional = true }
 nvml-wrapper = { version = "0.10", optional = true }
 tracing = { version = "0.1", optional = true }
