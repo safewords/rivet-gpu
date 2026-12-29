@@ -6,7 +6,8 @@
 //! holds; with it, the window is the whole of VRAM. Most work doesn't care,
 //! but some does: Intel's compute runtime (`OpenCL` / Level Zero, and so
 //! `OpenVINO`'s GPU plugin) won't expose an Arc card behind a small BAR on the
-//! upstream `i915` driver, and prints only `WARNING: Small BAR detected`. QSV
+//! upstream `i915` driver, and prints only `WARNING: Small BAR detected`. (Its versions
+//! from 25.27 use the card on `i915` and only warn; `xe` still refuses it.) QSV
 //! encode and decode carry on regardless, which makes the cause hard to see.
 //!
 //! Linux only, from sysfs, and without privileges:
