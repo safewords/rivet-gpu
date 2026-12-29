@@ -1,0 +1,19 @@
+# rivet-gpu
+
+What the GPU drivers and the codecs of
+**[rivet](https://github.com/safewords/rivet-transcoder)** share. Imported as
+`gpu`.
+
+- **`gpu::Device`**: memory, copies, and kernels launched over a range of
+  items. A codec (`rivet-av1`, `rivet-h26x`) works on a `Device`; a driver
+  (`rivet-cuda`, `rivet-hip`, `rivet-opencl`) is one. Neither knows the other.
+- **`gpu::HostDevice`**: a `Device` that runs the kernels on the CPU, in a
+  scrambled order, so that a kernel whose items depend on each other fails a
+  test and not only a card.
+- **`gpu::cards`** (feature `cards`, on by default): the machine's NVIDIA, AMD
+  and Intel cards, how each is attached, and how busy it is.
+
+With `default-features = false` it is the `Device` alone and has no
+dependencies.
+
+[How the crates fit together](https://github.com/safewords/rivet-transcoder/blob/develop/docs/crates.md)

@@ -1,0 +1,15 @@
+//! What rivet's GPU drivers and its codecs have in common.
+//!
+//! - [`device`] is the interface between them: memory, copies, and kernels
+//!   launched over a range of items. `rivet-av1` and `rivet-h26x` do their
+//!   reconstruction and their encoding on a [`Device`]; `rivet-cuda`,
+//!   `rivet-hip` and `rivet-opencl` are one each. Neither side knows the
+//!   other. [`HostDevice`] is one that runs the kernels on the CPU, for tests.
+//! - `cards` (the feature `cards`, on by default) lists the machine's NVIDIA,
+//!   AMD and Intel cards, with what is known of each.
+
+#[cfg(feature = "cards")]
+pub mod cards;
+pub mod device;
+
+pub use device::{Buf, Device, DeviceError, DeviceResult, HostDevice, Kernel, Read, bytes_of};

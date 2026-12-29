@@ -1,0 +1,51 @@
+[package]
+name = "rivet-gpu"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license-file = "LICENSE.md"
+readme = "README.md"
+repository = "https://github.com/safewords/rivet-gpu"
+documentation = "https://docs.rs/rivet-gpu"
+authors = ["Ely Erin Fox"]
+description = "What rivet's GPU drivers and codecs share: the `Device` a codec runs its kernels on, a CPU stand-in for it, and the list of the machine's graphics cards. Imported as `gpu`."
+keywords = ["gpu", "video", "cuda", "opencl"]
+categories = ["multimedia::video", "hardware-support"]
+exclude = [".github/"]
+
+[lib]
+name = "gpu"
+
+[features]
+default = ["cards"]
+# The machine's cards: `cards`. Without it the crate is the `Device` alone,
+# with no dependency, which is all that a codec needs.
+cards = ["dep:libloading", "dep:nvml-wrapper", "dep:tracing"]
+# For tests: a process says which cards it has (`cards::STAND_IN_CARDS`).
+stand-in = ["cards"]
+
+[dependencies]
+libloading = { version = "0.8", optional = true }
+nvml-wrapper = { version = "0.10", optional = true }
+tracing = { version = "0.1", optional = true }
+
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A codec narrows, wraps and changes sign on purpose, thousands of times, at
+# widths its specification gives; the tests compare the results bit for bit.
+cast_possible_truncation = "allow"
+cast_possible_wrap = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
+# The names, the tables and the length of a process are the specification's,
+# and are checked against it by eye.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+unreadable_literal = "allow"
+# The small steps of the inner loops are to be compiled into each of their
+# callers, which are built once for every instruction set.
+inline_always = "allow"
+# A closure is shorter to read than the full path of the method it calls.
+redundant_closure_for_method_calls = "allow"
