@@ -103,7 +103,7 @@ impl BarReport {
     #[must_use]
     pub fn consequence(&self, device: &GpuDevice) -> Option<&'static str> {
         (self.verdict() == BarVerdict::Small && device.vendor == super::GpuVendor::Intel).then_some(
-            "Intel's compute runtime won't expose this card: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)",
+            "Intel's compute runtime won't expose this card before version 25.27, nor any on the xe driver: no OpenCL, Level Zero or OpenVINO GPU (QSV is unaffected)",
         )
     }
 }
