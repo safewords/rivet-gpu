@@ -11,12 +11,14 @@ mod bar;
 mod intel;
 mod link;
 mod nvidia;
+mod opencl_reach;
 mod sysfs;
 mod types;
 mod utilization;
 
 pub use bar::{BarReport, BarVerdict, bar_report};
 pub use link::{PcieLink, PcieReport, pcie_report};
+pub use opencl_reach::{OpenClReach, intel_runtime, kernel_driver, opencl_reach};
 pub use types::{GpuDevice, GpuUtilization, GpuVendor};
 pub use utilization::GpuUtilizationReader;
 
