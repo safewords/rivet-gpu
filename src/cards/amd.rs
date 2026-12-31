@@ -1,6 +1,8 @@
 //! AMD GPU detection — Windows via WMI, Linux via `/sys/bus/pci/devices`.
 
 use super::types::GpuDevice;
+#[cfg(any(target_os = "linux", test))]
+use super::types::GpuUtilization;
 #[cfg(any(windows, target_os = "linux", test))]
 use super::types::GpuVendor;
 
@@ -12,7 +14,9 @@ pub(super) fn detect_amd() -> Vec<GpuDevice> {
     }
     #[cfg(target_os = "linux")]
     {
-        scan(std::path::Path::new("/sys/bus/pci/devices"))
+        // libdrm's list, which Mesa and ROCm bring.
+        let names = std::fs::read_to_string("/usr/share/libdrm/amdgpu.ids").unwrap_or_default();
+        scan(std::path::Path::new("/sys/bus/pci/devices"), &names)
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     {
@@ -26,9 +30,22 @@ pub(super) fn detect_amd() -> Vec<GpuDevice> {
 #[cfg(any(target_os = "linux", test))]
 const CLASSES: [&str; 4] = ["0x0300", "0x0302", "0x0380", "0x1200"];
 
+/// A card's name in libdrm's list, whose lines are `699F, C7, AMD Radeon RX 550`:
+/// one device id is several cards, which the revision tells apart.
+#[cfg(any(target_os = "linux", test))]
+fn marketing_name(names: &str, device: &str, revision: &str) -> Option<String> {
+    let id = |text: &str| u16::from_str_radix(text.trim().trim_start_matches("0x"), 16).ok();
+    let (device, revision) = (id(device)?, id(revision)?);
+    names.lines().find_map(|line| {
+        let mut fields = line.splitn(3, ',');
+        let (d, r, name) = (fields.next()?, fields.next()?, fields.next()?);
+        (id(d) == Some(device) && id(r) == Some(revision)).then(|| name.trim().to_string())
+    })
+}
+
 /// The AMD GPUs under a sysfs directory of PCI devices, in slot order.
 #[cfg(any(target_os = "linux", test))]
-fn scan(root: &std::path::Path) -> Vec<GpuDevice> {
+fn scan(root: &std::path::Path, names: &str) -> Vec<GpuDevice> {
     let Ok(entries) = std::fs::read_dir(root) else {
         return Vec::new();
     };
@@ -47,10 +64,12 @@ fn scan(root: &std::path::Path) -> Vec<GpuDevice> {
             let generation = amd_generation_from_device_id(&device);
             GpuDevice {
                 vendor: GpuVendor::Amd,
-                name: match generation.as_str() {
-                    "Unknown" => format!("AMD GPU {device}"),
-                    known => format!("AMD {known} GPU {device}"),
-                },
+                name: marketing_name(names, &device, &read(slot.join("revision"))).unwrap_or_else(
+                    || match generation.as_str() {
+                        "Unknown" => format!("AMD GPU {device}"),
+                        known => format!("AMD {known} GPU {device}"),
+                    },
+                ),
                 index: idx as u32,
                 vendor_index: idx as u32,
                 generation,
@@ -62,6 +81,33 @@ fn scan(root: &std::path::Path) -> Vec<GpuDevice> {
             }
         })
         .collect()
+}
+
+/// What a card is doing, from the files amdgpu keeps in its directory. The video
+/// engines are not among them: amdgpu counts their time for each client alone.
+#[cfg(any(target_os = "linux", test))]
+pub(super) fn usage(root: &std::path::Path, device: &GpuDevice) -> GpuUtilization {
+    let address = &device.host_pci_address;
+    let slot = match address.matches(':').count() {
+        1 => root.join(format!("0000:{address}")),
+        _ => root.join(address),
+    };
+    let read = |path: std::path::PathBuf| -> Option<u64> {
+        std::fs::read_to_string(path).ok()?.trim().parse().ok()
+    };
+    let mib = |file: &str| read(slot.join(file)).map(|bytes| (bytes >> 20) as u32);
+    // The number in `hwmonN` is not the card's to choose.
+    let sensors = std::fs::read_dir(slot.join("hwmon")).into_iter().flatten();
+    let millidegrees = sensors
+        .flatten()
+        .find_map(|dir| read(dir.path().join("temp1_input")));
+    GpuUtilization {
+        util_percent: read(slot.join("gpu_busy_percent")).map_or(0, |p| p.min(100) as u8),
+        mem_used_mib: mib("mem_info_vram_used").unwrap_or(0),
+        mem_total_mib: mib("mem_info_vram_total").unwrap_or(device.vram_mib as u32),
+        temperature_c: millidegrees.and_then(|t| u8::try_from(t / 1000).ok()),
+        ..GpuUtilization::default()
+    }
 }
 
 /// The architecture of a card, for the inventory: nothing is decided by it.
@@ -137,7 +183,21 @@ mod tests {
             "4294967296\n",
         )
         .unwrap();
-        let found = scan(&root);
+        let card = root.join("0000:04:00.0");
+        std::fs::create_dir_all(card.join("hwmon/hwmon3")).unwrap();
+        for (file, text) in [
+            ("revision", "0xc7\n"),
+            ("gpu_busy_percent", "37\n"),
+            ("mem_info_vram_used", "1073741824\n"),
+            ("hwmon/hwmon3/temp1_input", "51000\n"),
+        ] {
+            std::fs::write(card.join(file), text).unwrap();
+        }
+        let names = "# a list, of cards, by libdrm\n1.0.0\n\
+                     699F,\tC0,\tAMD Radeon 500 Series\n\
+                     699F,\tC7,\tAMD Radeon RX 550 / 550 Series\n";
+        let found = scan(&root, names);
+        let (used, idle) = (usage(&root, &found[0]), usage(&root, &found[1]));
         std::fs::remove_dir_all(&root).unwrap();
         let seen: Vec<_> = found
             .iter()
@@ -152,9 +212,15 @@ mod tests {
                 ("43:00.0", "CDNA3"),
             ]
         );
+        assert_eq!(found[0].name, "AMD Radeon RX 550 / 550 Series");
+        assert_eq!(found[1].name, "AMD RDNA3 GPU 0x7480");
         assert_eq!(found[0].vram_mib, 4096);
         assert_eq!(found[0].pci_id, "0x1002:0x699f");
         assert_eq!(found[3].vendor_index, 3);
+        assert_eq!((used.util_percent, used.temperature_c), (37, Some(51)));
+        assert_eq!((used.mem_used_mib, used.mem_total_mib), (1024, 4096));
+        // A card whose driver says nothing.
+        assert_eq!((idle.util_percent, idle.temperature_c), (0, None));
     }
 
     #[test]
