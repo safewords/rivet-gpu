@@ -14,7 +14,8 @@ What the GPU drivers and the codecs of
   share: a card's memory, the staging of copies, the pacing of launches. A
   driver fills in a table of calls.
 - **`gpu::cards`** (feature `cards`, on by default): the machine's NVIDIA, AMD
-  and Intel cards, how each is attached, and how busy it is.
+  and Intel cards, how each is attached, and how busy it is; and the cards that
+  are there and cannot be used, with the reason (`unusable_gpus`).
 
 With `default-features = false` it is the `Device` alone and has no
 dependencies.
