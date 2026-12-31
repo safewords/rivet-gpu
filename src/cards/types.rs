@@ -66,9 +66,8 @@ pub enum GpuVendor {
 /// folded into the `WsGpuLeaseEntry` for the wire. NVIDIA values come
 /// from NVML; Intel values come from sysfs `gt_cur_freq_mhz` /
 /// `gt_max_freq_mhz` for a coarse "busy" proxy + `mem_info_vram_*`
-/// for memory; AMD is currently a no-op (returns all zeros) — radeontop
-/// / `amdsmi` integration is the proper fix and is deferred per the
-/// brief's "Phase 1 stand-in for Intel; AMD skipped" guidance.
+/// for memory; AMD values come from the files amdgpu keeps in sysfs, which
+/// have no figure for the encoder and the decoder.
 #[derive(Debug, Clone, Default)]
 pub struct GpuUtilization {
     /// 0..=100 compute / overall GPU busy.

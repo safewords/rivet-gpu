@@ -38,6 +38,11 @@ impl GpuUtilizationReader {
         match device.vendor {
             GpuVendor::Nvidia => self.read_nvidia(device).unwrap_or_default(),
             GpuVendor::Intel => Self::read_intel(device),
+            #[cfg(target_os = "linux")]
+            GpuVendor::Amd => {
+                super::amd::usage(std::path::Path::new("/sys/bus/pci/devices"), device)
+            }
+            #[cfg(not(target_os = "linux"))]
             GpuVendor::Amd => GpuUtilization::default(),
         }
     }
