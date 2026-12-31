@@ -14,12 +14,14 @@ mod nvidia;
 mod opencl_reach;
 mod sysfs;
 mod types;
+mod unusable;
 mod utilization;
 
 pub use bar::{BarReport, BarVerdict, bar_report};
 pub use link::{PcieLink, PcieReport, pcie_report};
 pub use opencl_reach::{OpenClReach, intel_runtime, kernel_driver, opencl_reach};
 pub use types::{GpuDevice, GpuUtilization, GpuVendor};
+pub use unusable::{Unusable, UnusableGpu, library_loads, unusable_gpus};
 pub use utilization::GpuUtilizationReader;
 
 #[must_use]
